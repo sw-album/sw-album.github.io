@@ -38,7 +38,7 @@ h1{font-size:clamp(29px,5vw,46px);font-weight:720;letter-spacing:-.045em;line-he
 .controls{display:flex;gap:7px;flex-shrink:0;padding-top:2px}
 .control{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;border:1px solid var(--line);background:var(--glass);color:var(--text);box-shadow:0 2px 7px #00000008;font-size:13px;font-weight:650;transition:transform .18s ease,background .18s ease,box-shadow .18s ease}
 .control#theme{font-size:23px;font-weight:400;line-height:1}
-.control:active,.close:active{transform:scale(.94)}
+.control:active{transform:scale(.94)}
 .launcher,.folder-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:23px 8px;align-items:start}
 .launcher{padding:clamp(18px,3.5vw,32px) clamp(9px,2vw,22px);border:1px solid var(--line);border-radius:28px;background:var(--surface);box-shadow:var(--shadow);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .tile{display:flex;flex-direction:column;align-items:center;gap:10px;text-decoration:none;color:var(--text);border:0;background:none;padding:5px 1px;min-width:0;width:100%;text-align:center;cursor:pointer;border-radius:15px}
@@ -55,13 +55,12 @@ h1{font-size:clamp(29px,5vw,46px);font-weight:720;letter-spacing:-.045em;line-he
 .folder-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 7px 16px;margin-bottom:10px;border-bottom:1px solid var(--line)}
 .folder-head h2{font-size:17px;font-weight:650;margin:0;overflow-wrap:anywhere}
 .folder-count{color:var(--muted);font-size:11px;margin-left:9px;font-weight:400;white-space:nowrap}
-.close{display:grid;place-items:center;background:var(--glass);border:1px solid var(--line);border-radius:50%;color:var(--muted);width:30px;height:30px;font-size:21px;line-height:1;flex-shrink:0;transition:transform .18s ease}
 .folder-grid{gap:18px 8px}
 .empty{color:var(--muted);grid-column:1/-1;text-align:center;font-size:14px}
 #status{font-size:13px;color:var(--muted);text-align:center}#status:empty{display:none}
 footer{text-align:center;color:var(--quiet);font-size:11px;letter-spacing:.06em;margin-top:auto;padding-top:44px}
 @keyframes appear{from{opacity:0;transform:translateY(-5px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
-@media(hover:hover){.tile:not([aria-disabled=true]):hover .icon{transform:translateY(-3px);box-shadow:0 10px 20px #00000020,inset 0 1px 0 #ffffff60}.tile:hover .mini{transform:none;box-shadow:none}.control:hover,.close:hover{background:var(--folder);box-shadow:0 4px 10px #0000000c}}
+@media(hover:hover){.tile:not([aria-disabled=true]):hover .icon{transform:translateY(-3px);box-shadow:0 10px 20px #00000020,inset 0 1px 0 #ffffff60}.tile:hover .mini{transform:none;box-shadow:none}.control:hover{background:var(--folder);box-shadow:0 4px 10px #0000000c}}
 @media(min-width:600px){:root{--icon-size:76px}.launcher,.folder-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:28px 14px}.tile-label{font-size:13px}.folder-panel{padding:23px 18px 26px}.folder-head{padding:0 8px 17px}.launcher{border-radius:32px}}
 @media(min-width:900px){.launcher,.folder-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media(max-width:330px){.launcher,.folder-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.top{gap:7px}.controls{gap:4px}.control{width:35px;height:35px;border-radius:11px}.subtitle{font-size:12px}}
@@ -76,21 +75,22 @@ body{overflow-x:clip}
 .launcher.is-open>.tile:not([aria-expanded=true]){opacity:.47;filter:saturate(.75)}
 .folder-tile[aria-expanded=true] .folder-icon{outline:none;box-shadow:0 2px 5px #0005,inset 0 0 0 1px #ffffff50}
 .folder-drawer{grid-column:1/-1;justify-self:center;width:var(--viewport-width,100vw);min-width:0;position:relative;align-self:start;display:flow-root;z-index:2;overflow:hidden;box-sizing:border-box;will-change:height;}
-.folder-panel{position:relative;display:block;width:100%;border:0;border-radius:0;margin:14px 0 0;padding:0;background-color:var(--drawer-color);background-image:var(--drawer-image);background-repeat:repeat;background-size:auto;box-shadow:inset 0 2px 5px #0009,inset 0 -2px 5px #0009,0 1px 0 #ffffff50;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none;color:var(--drawer-text);min-width:0}
-.folder-panel::before{content:"";position:absolute;top:-11px;left:var(--arrow-x,50%);width:22px;height:22px;transform:translateX(-50%) rotate(45deg);background-color:var(--drawer-color);background-image:var(--drawer-image);box-shadow:-1px -1px 1px #0005;z-index:-1}
-.folder-panel{isolation:auto}
+.folder-panel{position:relative;display:block;width:100%;border:0;border-radius:0;margin:14px 0 0;padding:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none;color:var(--drawer-text);min-width:0}
+/* One continuous textured surface for the entire drawer and its pointer. */
+/* Render the pointer and panel as one shape, then shade its inner perimeter. */
+.folder-surface{position:absolute;inset:-13px -16px 0;pointer-events:none;z-index:0;filter:url(#drawer-inset-shadow);--surface-arrow:calc(var(--arrow-x,50%) + 16px)}
+.folder-surface::before{content:"";position:absolute;inset:0;background-color:var(--drawer-color);background-image:var(--drawer-image);background-repeat:repeat;background-size:auto;background-position:16px 13px;clip-path:polygon(0 13px,calc(var(--surface-arrow) - 13px) 13px,var(--surface-arrow) 0,calc(var(--surface-arrow) + 13px) 13px,100% 13px,100% 100%,0 100%)}
+.folder-panel{isolation:isolate}
 .folder-inner{width:var(--drawer-inner-width,90%);margin:0 auto;padding:17px 0 24px;position:relative;z-index:1}
 .folder-head{padding:0 1px 15px;border:0;margin:0;gap:10px}
 .folder-head h2{font-size:clamp(19px,4vw,24px);font-weight:700;text-shadow:0 1px 2px #000b;letter-spacing:-.025em}
 .folder-count{color:#d4d7dc;font-size:11px;text-shadow:none}
-.folder-panel .close{background:#ffffff12;border:1px solid #ffffff24;color:#e8e8e8;box-shadow:0 1px 2px #0004}
 .folder-panel .tile{color:var(--drawer-text)}
 .folder-panel .tile-label{font-weight:600;text-shadow:0 1px 2px #000c}
 .folder-panel .empty{color:#d4d7dc}
 .folder-panel .icon{box-shadow:0 3px 7px #0006,inset 0 1px 0 #ffffff80}
 .folder-grid{gap:18px var(--drawer-gap)}
 @media(min-width:600px){:root{--row-gap:28px;--drawer-gap:14px}.folder-inner{padding-top:21px;padding-bottom:28px}.folder-grid{row-gap:24px}}
-@media(hover:hover){.folder-panel .close:hover{background:#ffffff27;box-shadow:0 1px 2px #0004}}
 
 
 /* Classic inline drawer: no card, no horizontal margins. */
@@ -98,8 +98,7 @@ body{overflow-x:clip}
 body{overflow-x:hidden}
 .launcher{padding:0;border:0;border-radius:0;row-gap:var(--row-gap)}
 .folder-drawer{margin-top:var(--drawer-rest-margin);overflow:hidden}
-.folder-panel{margin-top:13px;background-position:0 0;box-shadow:inset 0 3px 6px #0009,inset 0 -3px 6px #0009,0 1px 0 #ffffff50}
-.folder-panel::before{width:20px;height:20px;top:-10px;box-shadow:-1px -1px 2px #0007}
+.folder-panel{margin-top:13px}
 .folder-inner{padding-top:18px;padding-bottom:26px}
 .folder-grid{column-gap:var(--drawer-gap)}
 .folder-icon{padding:10px;gap:3px;border:1px solid #ffffffb0;background:linear-gradient(145deg,#697680,#343d47);box-shadow:0 2px 5px #0003,inset 0 0 0 2px #ffffff38,inset 0 3px 6px #0005}
@@ -111,7 +110,7 @@ body.has-wallpaper{background-image:var(--wallpaper);background-size:cover;backg
 
 </style>
 </head>
-<body><main class="shell">
+<body><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="drawer-inset-shadow" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="4" result="blurred"/><feComposite in="SourceAlpha" in2="blurred" operator="out" result="edge"/><feComponentTransfer in="edge" result="deepEdge"><feFuncA type="linear" slope="1.65"/></feComponentTransfer><feFlood flood-color="#000" flood-opacity="0.86" result="ink"/><feComposite in="ink" in2="deepEdge" operator="in" result="insetShadow"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="insetShadow"/></feMerge></filter></defs></svg><main class="shell">
 <header class="top"><div><p class="eyebrow" id="eyebrow">MY SPACE</p><h1 id="title">我的主屏幕</h1><p class="subtitle" id="subtitle">常用应用，一触即达。</p></div><div class="controls"><button id="language" class="control" type="button" aria-label="Switch language">EN</button><button id="theme" class="control" type="button" aria-label="切换主题" title="切换主题">☾</button></div></header>
 <section id="launcher" class="launcher" aria-label="应用" aria-busy="true"></section><p id="status" role="status"></p>
 <footer id="footer"></footer>
@@ -172,8 +171,8 @@ body.has-wallpaper{background-image:var(--wallpaper);background-size:cover;backg
 const DEFAULT_CONFIG=JSON.parse(document.getElementById("default-config").textContent);
 const $ = id => document.getElementById(id);
 const messages = {
-  zh: {title:'我的主屏幕',subtitle:'常用应用，一触即达。',apps:'应用',items:'个应用',close:'关闭文件夹',theme:'切换明暗主题',language:'Switch to English',empty:'此文件夹为空',loading:'正在加载…',error:'无法加载 apps.json。请通过 HTTP 访问并检查 JSON 格式。',footer:'你的应用 · 你的空间'},
-  en: {title:'My Home Screen',subtitle:'Your favorite apps, one tap away.',apps:'Apps',items:'apps',close:'Close folder',theme:'Toggle light/dark theme',language:'切换到中文',empty:'This folder is empty',loading:'Loading…',error:'Could not load apps.json. Serve this page over HTTP and check the JSON.',footer:'Your apps · Your space'}
+  zh: {title:'我的主屏幕',subtitle:'常用应用，一触即达。',apps:'应用',items:'个应用',theme:'切换明暗主题',language:'Switch to English',empty:'此文件夹为空',loading:'正在加载…',error:'无法加载 apps.json。请通过 HTTP 访问并检查 JSON 格式。',footer:'你的应用 · 你的空间'},
+  en: {title:'My Home Screen',subtitle:'Your favorite apps, one tap away.',apps:'Apps',items:'apps',theme:'Toggle light/dark theme',language:'切换到中文',empty:'This folder is empty',loading:'Loading…',error:'Could not load apps.json. Serve this page over HTTP and check the JSON.',footer:'Your apps · Your space'}
 };
 function read(key){try{return localStorage.getItem(key)}catch{return null}}
 function save(key,value){try{localStorage.setItem(key,value)}catch{}}
@@ -191,7 +190,7 @@ function isFolder(item){return item.type==='folder'||Array.isArray(item.items)}
 function icon(item,mini=false){const node=elem('span','icon'+(mini?' mini':''));node.setAttribute('aria-hidden','true');if(typeof item.color==='string'&&CSS.supports('color',item.color))node.style.setProperty('--icon-bg',item.color);const spec=item.icon;const fallback=typeof spec==='string'?spec:spec?.emoji||'🔗';node.textContent=fallback;const image=typeof spec==='object'?safeUrl(spec?.image):null;if(image){const img=elem('img');img.alt='';img.addEventListener('error',()=>img.remove());img.addEventListener('load',()=>{node.firstChild?.nodeType===Node.TEXT_NODE&&node.firstChild.remove()});img.src=image;node.append(img)}return node}
 function tile(item,index=-1){const folder=isFolder(item)&&index>=0;const url=folder?null:safeUrl(item.url);const node=elem(folder||!url?'button':'a','tile'+(folder?' folder-tile':''));if(node.tagName==='BUTTON')node.type='button';const name=local(item.name)||'—';node.setAttribute('aria-label',name);if(folder){const preview=elem('span','icon folder-icon');preview.setAttribute('aria-hidden','true');children(item).slice(0,9).forEach(child=>preview.append(icon(child,true)));if(!preview.children.length)preview.append(icon({icon:'📁'},true));node.append(preview);node.dataset.folderIndex=index;node.setAttribute('aria-expanded',String(openIndex===index));node.setAttribute('aria-controls','folder-panel');node.addEventListener('click',()=>toggleFolder(index))}else{node.append(icon(item));if(url){node.href=url;if(item.newTab!==false){node.target='_blank';node.rel='noopener noreferrer'}}else{node.disabled=true;node.setAttribute('aria-disabled','true')}}node.append(elem('span','tile-label',name));return node}
 function columnCount(){return getComputedStyle($('launcher')).gridTemplateColumns.split(' ').length || 4}
-function folderPanel(item){const p=elem('section','folder-panel');p.id='folder-panel';p.setAttribute('aria-labelledby','folder-title');const head=elem('div','folder-head');const title=elem('h2','',local(item.name));title.id='folder-title';const apps=children(item);title.append(elem('span','folder-count',`${apps.length} ${tr().items}`));const close=elem('button','close','×');close.type='button';close.setAttribute('aria-label',tr().close);close.addEventListener('click',closeFolder);head.append(title,close);const grid=elem('div','folder-grid');apps.forEach(child=>grid.append(tile(child)));if(!apps.length)grid.append(elem('p','empty',tr().empty));const inner=elem('div','folder-inner');inner.append(head,grid);p.append(inner);return p}
+function folderPanel(item){const p=elem('section','folder-panel');p.id='folder-panel';p.setAttribute('aria-labelledby','folder-title');const head=elem('div','folder-head');const title=elem('h2','',local(item.name));title.id='folder-title';const apps=children(item);title.append(elem('span','folder-count',`${apps.length} ${tr().items}`));head.append(title);const grid=elem('div','folder-grid');apps.forEach(child=>grid.append(tile(child)));if(!apps.length)grid.append(elem('p','empty',tr().empty));const inner=elem('div','folder-inner');inner.append(head,grid);const surface=elem('div','folder-surface');surface.setAttribute('aria-hidden','true');p.append(surface,inner);return p}
 
 let drawerAnimation=null, activeDrawer=null;
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
