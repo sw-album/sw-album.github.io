@@ -1,0 +1,48 @@
+{
+  "title": {
+    "zh": "软件专辑",
+    "en": "Software Album"
+  },
+  "subtitle": {
+    "zh": "常用应用，一触即达。",
+    "en": "Your favorite apps, one tap away."
+  },
+  "items": [
+    {
+      "type": "folder",
+      "name": {
+        "zh": "数独游戏",
+        "en": "Sudoku"
+      },
+      "items": [
+        {
+          "name": {
+            "zh": "数独 V1",
+            "en": "Sudoku V1"
+          },
+          "icon": "🔢",
+          "color": "#dceaff",
+          "url": "./sudoku-spa.html"
+        },
+        {
+          "name": {
+            "zh": "数独 V2",
+            "en": "Sudoku V2"
+          },
+          "icon": "🧩",
+          "color": "#d9f5de",
+          "url": "./sudoku-spa-v0.2.html"
+        }
+      ]
+    },
+    {
+      "name": {
+        "zh": "三国志8 REMAKE 人物资料",
+        "en": "RTK 8 Remake Heros"
+      },
+      "icon": "📜",
+      "color": "#ffedcd",
+      "url": "./SAN8R_PK.html"
+    }
+  ]
+}
