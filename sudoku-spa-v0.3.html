@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f0" id="themeColor">
+<title>方格 · Sudoku</title>
+<style>
+* { box-sizing: border-box }
+html { -webkit-text-size-adjust: 100% }
+body {
+  --bg: #f5f5f0; --card: #fff; --ink: #263d37; --muted: #61746b;
+  --line: #d6ded8; --strong: #74877e; --accent: #27765e;
+  --soft: #e3f0e7; --peer: #f0f5f0; --err: #b33f48;
+  --switch: #b8c5be; --gap: 10px; --match: #c2e3cf;
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+body.dark {
+  color-scheme: dark;
+  --bg: #17221f; --card: #202e29; --ink: #e3eee7; --muted: #a8b9ae;
+  --line: #3c5047; --strong: #849a8e; --accent: #8ed5ae;
+  --soft: #355344; --peer: #293c32; --err: #ff9b9e; --switch: #63766d; --match: #426951;
+}
+button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 0; border: 0; padding: 0; color: inherit; background: none;
+  font: inherit; line-height: 1.2; cursor: pointer; appearance: none;
+  -webkit-appearance: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px }
+button:disabled { cursor: default }
+button:enabled:active:not(.cell) { opacity: .72 }
+svg { display: block; width: 21px; height: 21px; fill: none; stroke: currentColor;
+      stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0 }
+p { margin: 8px 0; color: var(--muted); font-size: 13px }
+[hidden] { display: none !important }
+main {
+  max-width: 490px; margin-inline: auto; padding: 20px 16px 24px;
+  padding-top: max(20px, env(safe-area-inset-top));
+  padding-right: max(clamp(12px, 3.85vw, 16px), env(safe-area-inset-right));
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  padding-left: max(clamp(12px, 3.85vw, 16px), env(safe-area-inset-left));
+}
+header, .row { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.brand { font-size: 11px; color: var(--accent); letter-spacing: 2.2px; font-weight: 650 }
+h1 { font-size: 30px; letter-spacing: -.6px; margin: 3px 0 0; line-height: 1.15 }
+.topbuttons { display: flex; gap: 7px }
+.topbuttons button, .tools button, .game-actions button, .actions button {
+  border: 1px solid var(--line); background: var(--card);
+  border-radius: 12px; min-height: 46px; font-weight: 550;
+}
+.topbuttons button { width: 44px; min-height: 44px; font-size: 14px }
+.topbuttons button:disabled, .tools button:disabled, .game-actions button:disabled { opacity: .48 }
+#theme .sun, .dark #theme .moon { display: none }
+.dark #theme .sun { display: block }
+#sub { margin: 7px 0 0 }
+.level-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--gap); margin-top: 16px }
+.seg {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 13px; padding: 4px;
+}
+.seg button { min-height: 38px; border-radius: 9px; color: var(--muted); font-weight: 500 }
+.seg .on { background: var(--soft); color: var(--accent); font-weight: 700 }
+#assistToggle {
+  background: var(--card); border: 1px solid var(--line); border-radius: 13px;
+  padding: 0 10px; font-size: 14px; font-weight: 550; white-space: nowrap;
+}
+.stats { min-height: 46px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted) }
+.stats b { color: var(--ink); font-weight: 600 }
+.timer { display: inline-flex; gap: 5px; align-items: center }
+.timer svg { width: 16px; height: 16px }
+.stats button { font-weight: 600; color: var(--accent); min-height: 38px; gap: 2px }
+.stats button svg { width: 15px; height: 15px }
+
+/* The main board and analysis board use the same geometry. */
+.board, .mini {
+  display: grid; grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr));
+  aspect-ratio: 1; width: 100%; border: 2px solid var(--strong);
+  border-radius: 8px; overflow: hidden; background: var(--card);
+  font-variant-numeric: tabular-nums;
+}
+.board[aria-busy="true"] { opacity: .55; pointer-events: none }
+.cell, .mini-cell {
+  min-width: 0; min-height: 0; display: grid; place-items: center; gap: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  font-size: clamp(18px, 6.1vw, 28px); line-height: 1; font-weight: 550;
+}
+.cell { color: var(--accent) }
+.br { border-right: 2px solid var(--strong) }
+.bb { border-bottom: 2px solid var(--strong) }
+.cell:nth-child(9n), .mini-cell:nth-child(9n) { border-right: 0 }
+.cell:nth-last-child(-n+9), .mini-cell:nth-last-child(-n+9) { border-bottom: 0 }
+.cell.given { color: var(--ink); font-weight: 700 }
+.cell.peer { background: var(--peer) }
+.board.assisting { --peer: var(--soft) }
+.cell.sel { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent) }
+.cell.match { background: var(--match) }
+.cell.bad { color: var(--err) }
+.notes {
+  display: grid; width: 92%; height: 92%;
+  grid-template: repeat(3, minmax(0,1fr)) / repeat(3, minmax(0,1fr));
+  font-size: clamp(9px, 2.7vw, 12px); color: var(--muted);
+  font-weight: 550; line-height: 1; place-items: center;
+}
+.sel .notes { color: var(--ink) }
+
+/* Each key has a full ninth of the row as its touch target, including the gutters. */
+.keypad {
+  display: grid; grid-template-columns: repeat(9, minmax(0, 1fr));
+  margin: 14px -2px 0; font-variant-numeric: tabular-nums;
+}
+.keypad button { padding: 0 2px; min-height: 54px; color: var(--accent); opacity: 1 }
+.keypad button span {
+  display: grid; place-items: center; align-self: stretch; width: 100%;
+  font-size: clamp(21px, 6.4vw, 28px); font-weight: 600;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+  box-shadow: 0 1px 0 rgba(38,61,55,.08);
+}
+.keypad button:enabled:active span { transform: scale(.96); background: var(--soft) }
+.keypad button[aria-pressed="true"] span {
+  color: var(--card); background: var(--accent); border-color: var(--accent);
+}
+.tools, .game-actions { display: grid; gap: var(--gap); margin-top: var(--gap) }
+.tools { grid-template-columns: 1fr 1fr 1.4fr; font-size: 14px }
+.game-actions { grid-template-columns: 1fr 1fr }
+.tools button, .game-actions button { min-height: 48px }
+#noteToggle { gap: 8px }
+#noteToggle[aria-checked="true"], #assistToggle[aria-checked="true"] {
+  color: var(--accent); border-color: var(--accent); background: var(--soft);
+}
+.switch { display: flex; flex-shrink: 0; width: 36px; height: 22px; border-radius: 20px;
+          padding: 3px; background: var(--switch) }
+.switch::before {
+  content: ""; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px #0002;
+}
+[aria-checked="true"] .switch { background: var(--accent) }
+[aria-checked="true"] .switch::before { transform: translateX(14px); background: var(--card) }
+.primary { background: var(--accent) !important; color: var(--card) !important;
+           border-color: var(--accent) !important; font-weight: 650 !important }
+#status { font-size: 13px; text-align: center; margin: 13px 0 0; min-height: 19px }
+#status.active { color: var(--accent); font-weight: 550 }
+#status.error { color: var(--err) }
+.footer { margin: 13px 0 0; padding-top: 12px; border-top: 1px solid var(--line);
+          font-size: 12px; line-height: 1.65; color: var(--muted) }
+
+/* Analysis, walkthrough, sharing and new-game confirmation. */
+.overlay {
+  position: fixed; inset: 0; background: #0006; display: flex; align-items: flex-end;
+  justify-content: center; z-index: 2; padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+}
+.sheet {
+  width: min(100%, 460px); border-radius: 22px; padding: 20px; background: var(--card);
+  box-shadow: 0 12px 55px #0003; overflow: auto; overscroll-behavior: contain;
+  max-height: 100%; overflow-wrap: anywhere;
+}
+.sheet h2 { margin: 0; font-size: 21px }
+.sheet .x { font-size: 24px; width: 44px; height: 44px }
+.actions { display: flex; gap: 9px; margin-top: 15px }
+.actions button { flex: 1; padding: 6px; font-size: 14px }
+.celebrate { font-size: 45px; text-align: center }
+.center { text-align: center }
+.sharelink { width: 100%; padding: 12px; font: 16px system-ui; background: var(--bg);
+             color: var(--ink); border: 1px solid var(--line); border-radius: 10px }
+.mini-cell.focusunit { background: var(--peer) }
+.mini-cell.source { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent) }
+.mini-cell.target {
+  background: color-mix(in srgb, var(--err) 10%, var(--card)); box-shadow: inset 0 0 0 2px var(--err);
+}
+.mark-remove { color: var(--err); text-decoration: line-through; font-weight: 800 }
+.mark-source { color: var(--accent); font-weight: 800 }
+.scorebar { display: flex; gap: 3px; height: 7px; margin: 12px 0; border-radius: 8px; overflow: hidden }
+.scorebar span { background: var(--accent); min-width: 0 }
+.scorebar span:nth-child(2) { opacity: .75 }
+.scorebar span:nth-child(3) { opacity: .55 }
+.scorebar span:nth-child(4) { opacity: .35 }
+.metric { display: flex; justify-content: space-between; gap: 8px; align-items: center;
+          padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px }
+.metric b { font-variant-numeric: tabular-nums }
+.scorebig { font-size: 30px; font-weight: 750; color: var(--accent) }
+.mini { margin: 12px auto; width: min(100%, 350px); border-radius: 5px }
+.mini-cell { font-size: clamp(13px, 4.5vw, 22px); font-weight: 600 }
+.mini-cell .notes { font-size: clamp(7px, 2.3vw, 11px) }
+.walkdesc { min-height: 48px; line-height: 1.5; color: var(--ink) }
+.walknav { display: flex; align-items: center; gap: 8px; justify-content: space-between }
+.walknav button { border: 1px solid var(--line); border-radius: 9px; min-height: 44px; padding: 0 10px }
+.walknav button:disabled { opacity: .35 }
+.walknav input { flex: 1; min-width: 0; height: 36px; accent-color: var(--accent) }
+.analysisnote { font-size: 12px; line-height: 1.5 }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 5px }
+.legend i { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent);
+            border-radius: 2px; margin-right: 4px }
+.legend .rem { border-color: var(--err) }
+
+@media (max-height: 795px) {
+  #sub { display: none }
+  main { padding-top: max(12px, env(safe-area-inset-top)) }
+  .level-row { margin-top: 12px }
+}
+@media (max-height: 740px), (max-width: 355px) {
+  body { --gap: 8px }
+  main { padding-top: max(8px, env(safe-area-inset-top)) }
+  .brand, #sub { display: none }
+  h1 { font-size: 26px; margin: 0 }
+  .level-row { margin-top: 8px }
+  .seg { padding: 3px }
+  .seg button { min-height: 36px }
+  .stats { min-height: 36px }
+  .stats button { min-height: 36px }
+  .keypad { margin-top: 9px }
+  .keypad button { min-height: 48px }
+  .tools button, .game-actions button { min-height: 44px }
+  #status { margin-top: 9px }
+  .sheet { padding: 14px }
+}
+@media (max-width: 374px), (max-height: 610px) {
+  .level-row { gap: 6px }
+  .seg { gap: 2px; font-size: 13px }
+  #assistToggle { padding: 0 6px; gap: 4px; font-size: 13px }
+}
+@media (max-width: 355px) {
+  .tools, .game-actions { font-size: 13px }
+  .topbuttons { gap: 4px }
+  .topbuttons button { width: 40px }
+  .tools button, #noteToggle { gap: 4px }
+  .keypad { margin-inline: -1px }
+  .keypad button { padding: 0 1px }
+  .keypad button span { border-radius: 8px }
+}
+/* Leave room for the number row and note switch with the Safari bars expanded. */
+@media (max-height: 610px) and (orientation: portrait) {
+  body { --gap: 6px }
+  main {
+    padding-top: max(5px, env(safe-area-inset-top));
+    max-width: max(90vw, calc(100svh - 235px + 7.7vw - env(safe-area-inset-top)));
+  }
+  .level-row { margin-top: 6px }
+  .seg { padding: 2px }
+  .seg button { min-height: 34px }
+  .stats, .stats button { min-height: 32px }
+  .keypad { margin-top: 6px }
+  .keypad button { min-height: 44px }
+  .notes { font-size: clamp(8px, 2.5vw, 11px) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet { animation: up .18s ease-out }
+  .switch::before { transition: transform .15s ease }
+  .switch { transition: background-color .15s ease }
+  @keyframes up { from { transform: translateY(15px); opacity: .5 } to { transform: translateY(0); opacity: 1 } }
+}
+</style>
+</head>
+<body>
+<main id="main">
+  <header>
+    <div>
+      <div class="brand">SUDOKU / 09</div>
+      <h1 id="title">方格数独</h1>
+    </div>
+    <div class="topbuttons">
+      <button id="share" aria-label="分享">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H5a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 5 22h14a1.5 1.5 0 0 0 1.5-1.5v-10A1.5 1.5 0 0 0 19 9h-3M12 15V2m-4 4 4-4 4 4"/></svg>
+      </button>
+      <button id="lang">EN</button>
+      <button id="theme" aria-label="切换主题">
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14.1A9 9 0 0 1 9.9 3.2 9 9 0 1 0 20.8 14.1Z"/></svg>
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg>
+      </button>
+    </div>
+  </header>
+  <p id="sub"></p>
+  <div class="level-row">
+    <div id="levels" class="seg" role="group">
+      <button data-level="0"></button><button data-level="1"></button><button data-level="2"></button>
+    </div>
+    <button id="assistToggle" role="switch" aria-checked="false">
+      <span id="assistLabel">辅助模式</span><span class="switch" aria-hidden="true"></span>
+    </button>
+  </div>
+  <div class="row stats">
+    <span id="progress"></span>
+    <span class="timer">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+      <b id="clock">00:00</b>
+    </span>
+    <button id="levelText">
+      <span id="score"></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
+  </div>
+  <div id="board" class="board" role="group" aria-label="Sudoku"></div>
+  <div id="keypad" class="keypad" role="group"></div>
+  <div class="tools">
+    <button id="undo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 3 10l5.5 5.5M3 10h11a7 7 0 0 1 7 7v2"/></svg>
+      <span id="undoLabel">撤销</span>
+    </button>
+    <button id="clear">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-1.5-.7L2 12l5.5-6.3A2 2 0 0 1 9 5Z"/><path d="m11 9 6 6m0-6-6 6"/></svg>
+      <span id="clearLabel">清除</span>
+    </button>
+    <button id="noteToggle" role="switch" aria-checked="false">
+      <span id="noteLabel">笔记</span><span class="switch" aria-hidden="true"></span>
+    </button>
+  </div>
+  <div class="game-actions">
+    <button id="analysisBtn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v17h17M9 15v-4m5 4V5m5 10V8"/></svg>
+      <span id="analysisLabel">题目分析</span>
+    </button>
+    <button id="newGame" class="primary">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6m-6 0a9 9 0 1 1 1.5 7"/></svg>
+      <span id="newLabel">再来一局</span>
+    </button>
+  </div>
+  <p id="status" role="status"></p>
+  <p class="footer" id="footer"></p>
+</main>
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheet" tabindex="-1"></div>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const seq=n=>Array.from({length:n},(_,i)=>i);
+const shuffle=a=>{
+  a=[...a];
+  for(let i=a.length-1;i>0;i--){
+    let j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+};
+const tr=(a,b)=>en?b:a;
+const labels=()=>en?['Easy','Medium','Hard']:['简单','中等','困难'];
+const relates=(a,b)=>Math.floor(a/9)===Math.floor(b/9)||a%9===b%9||(Math.floor(a/27)===Math.floor(b/27)&&Math.floor(a%9/3)===Math.floor(b%9/3));
+
+const ALL=511;
+const bits=seq(9).map(i=>1<<i);
+const pop=m=>{
+  let n=0;
+  for(;m;m&=m-1)n++;
+  return n;
+};
+const digit=m=>32-Math.clz32(m);
+const rows=seq(9).map(r=>seq(9).map(c=>r*9+c));
+const cols=seq(9).map(c=>seq(9).map(r=>r*9+c));
+const boxes=seq(9).map(b=>seq(9).map(k=>(Math.floor(b/3)*3+Math.floor(k/3))*9+(b%3)*3+k%3));
+const units=[...rows,...cols,...boxes];
+const peers=seq(81).map(i=>seq(81).filter(j=>j!==i&&relates(i,j)));
+const boxOf=i=>Math.floor(i/27)*3+Math.floor(i%9/3);
+
+function solve(input,limit=2,random=false){
+  let grid=[...input],rm=new Int32Array(9),cm=new Int32Array(9),bm=new Int32Array(9),count=0,solution=null;
+  for(let i=0;i<81;i++)if(grid[i]){
+    let r=i/9|0,c=i%9,b=boxOf(i),v=1<<(grid[i]-1);
+    if((rm[r]|cm[c]|bm[b])&v)return {count:0,solution:null};
+    rm[r]|=v;
+    cm[c]|=v;
+    bm[b]|=v;
+  }
+  function visit(){
+    let index=-1,mask=0,min=10;
+    for(let i=0;i<81;i++)if(!grid[i]){
+      let m=ALL&~(rm[i/9|0]|cm[i%9]|bm[boxOf(i)]),n=pop(m);
+      if(!n)return;
+      if(n<min){
+        min=n;
+        index=i;
+        mask=m;
+        if(n===1)break;
+      }
+    }
+    if(index<0){
+      count++;
+      if(!solution)solution=[...grid];
+      return;
+    }
+    let r=index/9|0,c=index%9,b=boxOf(index);
+    let choices=bits.filter(v=>v&mask);
+    if(random)choices=shuffle(choices);
+    for(let v of choices){
+      grid[index]=digit(v);
+      rm[r]|=v;
+      cm[c]|=v;
+      bm[b]|=v;
+      visit();
+      grid[index]=0;
+      rm[r]^=v;
+      cm[c]^=v;
+      bm[b]^=v;
+      if(count>=limit)return;
+    }
+  }
+  visit();
+  return {count,solution};
+}
+
+// Difficulty and the complete walkthrough use the same deterministic sequence.
+
+const TECH=['naked','hidden','locked','pair'], WEIGHT=[1,3,6,10];
+
+const techName=t=>({
+  naked:tr('唯一候选数','Naked Single'),
+  hidden:tr('隐性唯一数','Hidden Single'),
+  locked:tr('候选数锁定','Locked Candidates'),
+  pair:tr('显性数对','Naked Pair')
+})[t];
+
+const maskNums=m=>bits.filter(v=>m&v).map(digit);
+
+const unitName=u=>u<9?tr(`第 ${u+1} 行`,`row ${u+1}`):u<18?tr(`第 ${u-8} 列`,`column ${u-8}`):tr(`第 ${u-17} 宫`,`box ${u-17}`);
+const cellName=i=>tr(`第 ${Math.floor(i/9)+1} 行第 ${i%9+1} 列`,`R${Math.floor(i/9)+1}C${i%9+1}`);
+
+const initialMasks=g=>g.map((v,i)=>v?0:ALL&~peers[i].reduce((a,j)=>a|(g[j]?1<<(g[j]-1):0),0));
+
+const intersections=units.map((u,ui)=>units.map((other,oi)=>({oi,common:u.filter(i=>other.includes(i)),outside:other.filter(i=>!u.includes(i))})).filter(x=>x.oi!==ui&&x.common.length>=2));
+
+function nextStep(g,m){
+  if(g.some((v,i)=>!v&&!m[i]))return null;
+  let i=m.findIndex(v=>v&&!(v&(v-1)));
+  if(i>=0)return {type:'naked',place:i,mask:m[i],source:[i],unit:-1};
+
+  for(let ui=0;ui<27;ui++)for(let v of bits){
+    let loc=units[ui].filter(i=>m[i]&v);
+    if(loc.length===1)return {type:'hidden',place:loc[0],mask:v,source:loc,unit:ui};
+  }
+
+  for(let ui=0;ui<27;ui++)for(let v of bits){
+    let loc=units[ui].filter(i=>m[i]&v);
+    if(loc.length<2)continue;
+    for(let x of intersections[ui]){
+      if(!loc.every(i=>x.common.includes(i)))continue;
+      let removals=x.outside.filter(i=>m[i]&v).map(i=>({i,mask:v}));
+      if(removals.length)return {type:'locked',mask:v,source:loc,unit:ui,other:x.oi,removals};
+    }
+  }
+
+  for(let ui=0;ui<27;ui++)for(let i of units[ui]){
+    if(pop(m[i])!==2)continue;
+    let same=units[ui].filter(j=>m[j]===m[i]);
+    if(same.length!==2)continue;
+    let removals=units[ui].filter(j=>!same.includes(j)&&(m[j]&m[i])).map(j=>({i:j,mask:m[j]&m[i]}));
+    if(removals.length)return {type:'pair',mask:m[i],source:same,unit:ui,removals};
+  }
+
+  return null;
+}
+
+function applyStep(g,m,s){
+  if(s.place!==undefined){
+    g[s.place]=digit(s.mask);
+    m[s.place]=0;
+    for(let j of peers[s.place])m[j]&=~s.mask;
+  }
+  else for(let r of s.removals)m[r.i]&=~r.mask;
+}
+
+function analyze(input,trace=false){
+  let g=[...input],m=initialMasks(g),grade=0,counts=[0,0,0,0],steps=[];
+  while(g.some(v=>!v)){
+    let s=nextStep(g,m);
+    if(!s)return {grade:3,counts,steps,solved:false,grid:g,score:counts.reduce((a,n,i)=>a+n*WEIGHT[i],0)};
+    let k=TECH.indexOf(s.type);
+    counts[k]++;
+    grade=Math.max(grade,Math.min(k,2));
+    if(trace)steps.push({...s,grid:[...g],candidates:[...m]});
+    applyStep(g,m,s);
+  }
+  return {grade,counts,steps,solved:true,grid:g,score:counts.reduce((a,n,i)=>a+n*WEIGHT[i],0)};
+}
+
+function rate(input){
+  return analyze(input).grade;
+}
+
+function generateAttempt(l){
+  let solution=solve(Array(81).fill(0),1,true).solution,p=[...solution],order=shuffle(seq(81));
+  let upper=[40,35,32][l],lower=[35,27,23][l],clues=81;
+  for(let i of order){
+    let old=p[i];
+    p[i]=0;
+    if(solve(p,2).count!==1){
+      p[i]=old;
+      continue;
+    }
+    clues--;
+    if(clues<=upper&&rate(p)===l)return {puzzle:p,solution};
+    if(clues<=lower)break;
+  }
+  return null;
+}
+
+
+// Board state. A mark is never counted as an answer, even if it is the only mark.
+let en = false, dark = false, assistMode = false, level = 0;
+let puzzle = [], sol = [], values = [], notes = [], selected = -1;
+let noteMode = false, moves = [], start = Date.now(), elapsed = 0, ended = false;
+let analysis = null, walkIndex = 0, walkAllowed = false, mode = '', pending = 0;
+let generating = false, generationToken = 0, last = '', searching = false;
+
+function setGame(p, solution, difficulty, writeHash = true) {
+  level = difficulty;
+  puzzle = [...p];
+  sol = [...solution];
+  last = puzzle.join('');
+  values = [...puzzle];
+  notes = seq(81).map(() => []);
+  selected = -1;
+  noteMode = false;
+  moves = [];
+  ended = false;
+  generating = false;
+  start = Date.now();
+  elapsed = 0;
+  analysis = analyze(p, true);
+  walkIndex = 0;
+  walkAllowed = false;
+  closeSheet();
+  if (writeHash) {
+    const hash = puzzleHash();
+    try { window.history.replaceState(null, '', hash); }
+    catch { if (location.hash !== hash) location.hash = hash; }
+  }
+  render();
+}
+
+async function game(difficulty) {
+  const token = ++generationToken;
+  generating = true;
+  searching = false;
+  level = difficulty;
+  selected = -1;
+  noteMode = false;
+  closeSheet();
+  render();
+  let attempts = 0;
+  while (token === generationToken) {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (token !== generationToken) return;
+    const result = generateAttempt(difficulty);
+    if (result && result.puzzle.join('') !== last) {
+      setGame(result.puzzle, result.solution, difficulty);
+      return;
+    }
+    if (++attempts === 20) {
+      searching = true;
+      renderStatus();
+    }
+  }
+}
+
+function ask(difficulty) {
+  pending = difficulty;
+  if (generating || ended || !moves.length) game(difficulty);
+  else openSheet('new');
+}
+
+function puzzleHash() {
+  return '#sudoku=v1.' + level + '.' + puzzle.join('');
+}
+
+function shareURL() {
+  return location.href.split('#')[0] + puzzleHash();
+}
+
+function loadHash() {
+  const match = location.hash.match(/^#sudoku=v1\.([012])\.([0-9]{81})$/);
+  if (!match) return false;
+  const p = match[2].split('').map(Number);
+  const result = solve(p, 2);
+  if (result.count !== 1 || !p.includes(0)) return false;
+  const actual = rate(p);
+  if (actual > 2 || actual !== +match[1]) return false;
+  generationToken++;
+  setGame(p, result.solution, actual, false);
+  return true;
+}
+
+function canEdit() {
+  return !generating && !ended && selected >= 0 && !puzzle[selected];
+}
+
+// Each tap changes at most one cell. Keep the previous answer and marks for Undo.
+function editCell(value, marks) {
+  if (!canEdit()) return;
+  const i = selected;
+  if (values[i] === value && notes[i].join() === marks.join()) return;
+  moves.push({ i, value: values[i], marks: notes[i] });
+  values[i] = value;
+  notes[i] = marks;
+  if (values.every((v, j) => v === sol[j])) {
+    elapsed = Math.floor((Date.now() - start) / 1000);
+    ended = true;
+    render();
+    openSheet('win');
+  } else {
+    renderBoard();
+  }
+}
+
+function inputNumber(n) {
+  if (!canEdit()) return;
+  if (!noteMode) {
+    editCell(n, []);
+    return;
+  }
+  const old = notes[selected];
+  const marks = old.includes(n) ? old.filter(v => v !== n) : [...old, n].sort((a, b) => a - b);
+  editCell(0, marks);
+}
+
+function undo() {
+  if (ended || generating || !moves.length) return;
+  const move = moves.pop();
+  values[move.i] = move.value;
+  notes[move.i] = move.marks;
+  renderBoard();
+}
+
+function tick() {
+  const n = generating ? 0 : ended ? elapsed : Math.floor((Date.now() - start) / 1000);
+  $('clock').textContent = String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+}
+
+// Keep the board and keypad buttons mounted so repeated taps never move the controls.
+function gridLines(i) {
+  return (i % 9 === 2 || i % 9 === 5 ? ' br' : '') +
+         (Math.floor(i / 9) % 3 === 2 && i < 72 ? ' bb' : '');
+}
+
+const cells = seq(81).map(i => {
+  const cell = document.createElement('button');
+  cell.dataset.cell = i;
+  cell.onclick = () => {
+    if (generating) return;
+    selected = i;
+    renderBoard();
+  };
+  $('board').appendChild(cell);
+  return cell;
+});
+
+const keys = seq(9).map(i => {
+  const key = document.createElement('button');
+  key.dataset.num = i + 1;
+  key.innerHTML = `<span>${i + 1}</span>`;
+  key.onclick = () => inputNumber(i + 1);
+  $('keypad').appendChild(key);
+  return key;
+});
+
+function candidateHTML(numbers, i, step) {
+  const digits = seq(9).map(k => {
+    const bit = 1 << k;
+    let cls = '';
+    if (step?.removals?.some(r => r.i === i && (r.mask & bit))) cls = 'mark-remove';
+    else if (step?.source.includes(i) && (step.mask & bit)) cls = 'mark-source';
+    return `<span class="${cls}">${numbers.includes(k + 1) ? k + 1 : ''}</span>`;
+  });
+  return `<span class="notes">${digits.join('')}</span>`;
+}
+
+// Use the same duplicate check for red text and assistance. Do not consult the solution.
+function hasConflict(i) {
+  return !!values[i] && !puzzle[i] && peers[i].some(j => values[j] === values[i]);
+}
+
+function assistHighlights(conflicts) {
+  if (!assistMode || generating || selected < 0 || !values[selected] || conflicts[selected]) return null;
+  const digit = values[selected];
+  const matches = new Set();
+  const affected = new Set();
+  values.forEach((value, i) => {
+    if (value !== digit || conflicts[i]) return;
+    matches.add(i);
+    affected.add(i);
+    for (const peer of peers[i]) affected.add(peer);
+  });
+  return { matches, affected };
+}
+
+function renderBoard() {
+  const conflicts = generating ? [] : values.map((_, i) => hasConflict(i));
+  const highlights = assistHighlights(conflicts);
+  $('board').classList.toggle('assisting', Boolean(highlights));
+  const filled = generating ? 0 : values.filter(Boolean).length;
+  $('progress').innerHTML = tr('已填 ', 'Filled ') + `<b>${filled}/81</b>`;
+  $('board').setAttribute('aria-busy', String(generating));
+  cells.forEach((cell, i) => {
+    const v = generating ? 0 : values[i];
+    const marks = generating ? [] : notes[i];
+    const given = !generating && puzzle[i];
+    const conflict = conflicts[i];
+    const related = highlights ? highlights.affected.has(i) : selected >= 0 && relates(i, selected);
+    const selectedClass = selected === i ? ' sel' : related ? ' peer' : '';
+    cell.className = 'cell' + gridLines(i) + (given ? ' given' : '') + selectedClass +
+      (highlights?.matches.has(i) ? ' match' : '') + (conflict ? ' bad' : '');
+    cell.disabled = generating;
+    cell.setAttribute('aria-pressed', String(selected === i));
+    const label = v ? (given ? tr('已知数 ', 'Given ') : '') + v :
+      marks.length ? tr('笔记 ', 'Notes ') + marks.join(', ') : tr('空', 'Empty');
+    cell.setAttribute('aria-label', cellName(i) + ', ' + label + (conflict ? tr('，重复', ', Conflict') : ''));
+    const content = v ? String(v) : marks.length ? candidateHTML(marks, i) : '';
+    if (cell.innerHTML !== content) cell.innerHTML = content;
+  });
+  renderControls();
+}
+
+function renderControls() {
+  const editable = canEdit();
+  $('assistToggle').setAttribute('aria-checked', String(assistMode));
+  $('undo').disabled = generating || ended || !moves.length;
+  $('clear').disabled = !editable || (!values[selected] && !notes[selected].length);
+  $('noteToggle').disabled = generating || ended;
+  $('noteToggle').setAttribute('aria-checked', String(noteMode));
+  $('keypad').setAttribute('aria-label', noteMode ? tr('标记候选数', 'Pencil marks') : tr('填入数字', 'Enter a digit'));
+  keys.forEach((key, i) => {
+    key.disabled = !editable;
+    const marked = editable && (noteMode ? notes[selected].includes(i + 1) : values[selected] === i + 1);
+    key.setAttribute('aria-pressed', String(marked));
+  });
+  renderStatus();
+}
+
+function renderStatus() {
+  const error = !generating && !ended && values.length === 81 && values.every(Boolean);
+  let message;
+  if (generating) message = searching ?
+    tr('正在寻找符合难度的唯一解题目…', 'Searching for a unique puzzle at this difficulty…') :
+    tr('正在生成唯一解数独…', 'Generating a unique puzzle…');
+  else if (ended) message = tr('恭喜！你已完成本局。', 'Well done! Puzzle complete.');
+  else if (error) message = tr('棋盘已填满，但还有错误。', 'Board filled, but some entries are incorrect.');
+  else if (noteMode) message = tr('笔记已开启，再点一次数字可取消标记。', 'Notes on. Tap a digit again to remove it.');
+  else message = tr('先选方格，再点数字填入。', 'Select a cell, then tap a digit.');
+  $('status').className = error ? 'error' : (noteMode || ended) ? 'active' : '';
+  if ($('status').textContent !== message) $('status').textContent = message;
+}
+
+function render() {
+  document.body.classList.toggle('dark', dark);
+  document.documentElement.lang = en ? 'en' : 'zh-CN';
+  $('themeColor').content = dark ? '#17221f' : '#f5f5f0';
+  $('title').textContent = tr('方格数独', 'Sudoku');
+  $('lang').textContent = en ? '中文' : 'EN';
+  $('sub').textContent = tr('一格一格，找到唯一的答案。', 'One square at a time.');
+  const themeLabel = dark ? tr('切换浅色模式', 'Switch to light mode') : tr('切换深色模式', 'Switch to dark mode');
+  $('theme').setAttribute('aria-label', themeLabel);
+  $('theme').title = themeLabel;
+  $('share').title = tr('分享', 'Share');
+  $('share').setAttribute('aria-label', $('share').title);
+  $('levels').setAttribute('aria-label', tr('难度', 'Difficulty'));
+  $('assistLabel').textContent = tr('辅助模式', 'Assist');
+  $('assistToggle').title = tr('选中数字，高亮所有同号数字所在的行、列和宫。红色数字不参与联动。',
+    'Highlight the rows, columns and boxes of matching digits. Red digits are excluded.');
+  labels().forEach((label, i) => {
+    const button = $('levels').children[i];
+    button.textContent = label;
+    button.className = i === level ? 'on' : '';
+    button.setAttribute('aria-pressed', String(i === level));
+  });
+  $('score').textContent = labels()[level] + (!generating && analysis ? ' · ' + analysis.score : '');
+  $('levelText').setAttribute('aria-label', tr('题目分析 ', 'Analysis ') + $('score').textContent);
+  $('share').disabled = $('levelText').disabled = $('analysisBtn').disabled = generating;
+  $('undoLabel').textContent = tr('撤销', 'Undo');
+  $('clearLabel').textContent = tr('清除', 'Erase');
+  $('noteLabel').textContent = tr('笔记', 'Notes');
+  $('analysisLabel').textContent = tr('题目分析', 'Analysis');
+  $('newLabel').textContent = tr('再来一局', 'New game');
+  $('footer').textContent = tr('每行、每列和每个 3×3 宫内，1–9 不可重复。红色仅提示重复冲突。',
+    'Each row, column and 3×3 box must contain 1–9 without repeats. Red marks indicate conflicts only.');
+  renderBoard();
+  tick();
+}
+
+// Analysis uses the original puzzle and never writes to the player's board.
+function stepDescription(s) {
+  const d = maskNums(s.mask).join(tr('、', ', '));
+  const u = s.unit >= 0 ? unitName(s.unit) : '';
+  const where = s.place !== undefined ? cellName(s.place) : '';
+  const n = s.removals?.length || 0;
+  if (s.type === 'naked') return tr(`${where}只能填 ${d}。`, `${where} must be ${d}.`);
+  if (s.type === 'hidden') return tr(`${u}中，${d}只能放在${where}，所以填入 ${d}。`,
+    `In ${u}, ${d} can only go in ${where}. Place ${d}.`);
+  if (s.type === 'locked') {
+    const other = unitName(s.other);
+    return tr(`${u}的 ${d} 必须在两区域的交集内，因此从${other}的其余 ${n} 个格子排除 ${d}。`,
+      `${d} in ${u} must be in the intersection. Remove ${d} from ${n} other cells in ${other}.`);
+  }
+  return tr(`${u}中的两个绿色格子必然占用 ${d}，从同单元其余 ${n} 个受影响格子排除这些候选数。`,
+    `The two green cells in ${u} must occupy ${d}. Remove these candidates from ${n} other affected cells.`);
+}
+
+function highlightClass(i, s) {
+  if (!s) return '';
+  if (s.removals?.some(r => r.i === i)) return 'target';
+  if (s.source.includes(i)) return 'source';
+  if (units[s.unit]?.includes(i) || units[s.other]?.includes(i) ||
+      (s.unit < 0 && peers[s.place].includes(i))) return 'focusunit';
+  return '';
+}
+
+function sheetHeading(title) {
+  return `<div class="row"><h2 id="sheetTitle">${title}</h2>
+    <button class="x" data-do="cancel" aria-label="${tr('关闭', 'Close')}">×</button></div>`;
+}
+
+function drawAnalysis() {
+  const a = analysis;
+  $('sheet').innerHTML = `
+    ${sheetHeading(tr('题目分析', 'Puzzle analysis'))}
+    <div class="row">
+      <div><div class="scorebig">${a.score}</div><p>${tr('逻辑难度分', 'Logic score')}</p></div>
+      <div class="center"><b>${labels()[level]}</b>
+        <p>${puzzle.filter(Boolean).length} ${tr('个已知数', 'givens')}</p>
+      </div>
+    </div>
+    <div class="scorebar">${a.counts.map((n, i) => `<span style="flex:${n * WEIGHT[i]}"></span>`).join('')}</div>
+    ${TECH.map((t, i) => `<div class="metric"><span>${techName(t)}</span>
+      <b>${a.counts[i]} × ${WEIGHT[i]} = ${a.counts[i] * WEIGHT[i]}</b></div>`).join('')}
+    <p class="analysisnote">${tr('各技巧使用次数乘以对应权重，相加得到逻辑难度分。解题时优先使用简单技巧，按用到的最高技巧定级。同一难度内，分数仅供参考。',
+      'The logic score adds up the weighted counts. Difficulty is based on the strongest technique used on the easiest-first path. Scores are approximate within each level.')}</p>
+    ${ended ? `<p>${tr('已过关', 'Completed')} · ${$('clock').textContent}</p>` : ''}
+    <div class="actions">
+      <button data-do="cancel">${tr('关闭', 'Close')}</button>
+      <button class="primary" data-do="walk">${tr('完整解题过程', 'Full walkthrough')}</button>
+    </div>`;
+}
+
+function drawWalk() {
+  const s = analysis.steps[walkIndex];
+  const final = walkIndex === analysis.steps.length;
+  const grid = final ? analysis.grid : s.grid;
+  $('sheet').innerHTML = `
+    ${sheetHeading(tr('解题回放', 'Solution walkthrough'))}
+    <p>${final ? tr('全部完成 · 最终棋盘', 'Complete · Final board') :
+      `${tr('步骤', 'Step')} ${walkIndex + 1} / ${analysis.steps.length} · ${techName(s.type)}`}</p>
+    <div class="mini">${grid.map((v, i) => `<div class="mini-cell${gridLines(i)} ${highlightClass(i, s)}">${v || candidateHTML(maskNums(s.candidates[i]), i, s)}</div>`).join('')}</div>
+    <div class="legend">
+      <span><i></i>${tr('推理依据', 'Reason')}</span>
+      ${s?.removals ? `<span><i class="rem"></i>${tr('排除候选数', 'Eliminate')}</span>` : ''}
+    </div>
+    <p class="walkdesc">${final ? tr('所有方格都已通过逻辑推理填入，无需猜测。',
+      'Every cell has been solved logically, without guessing.') : stepDescription(s)}</p>
+    <div class="walknav">
+      <button data-do="prev" ${walkIndex === 0 ? 'disabled' : ''}>← ${tr('上一步', 'Prev')}</button>
+      <input type="range" id="walkSlider" aria-label="${tr('解题步骤', 'Solution step')}" min="0" max="${analysis.steps.length}" value="${walkIndex}">
+      <button data-do="nextstep" ${final ? 'disabled' : ''}>${tr('下一步', 'Next')} →</button>
+    </div>
+    <div class="actions">
+      <button data-do="backanalysis">${tr('返回分析', 'Back to analysis')}</button>
+      <button data-do="cancel">${tr('关闭', 'Close')}</button>
+    </div>`;
+  $('walkSlider').onchange = e => {
+    walkIndex = +e.target.value;
+    drawWalk();
+  };
+}
+
+function drawShare() {
+  $('sheet').innerHTML = `
+    ${sheetHeading(tr('分享这道题', 'Share this puzzle'))}
+    <p>${tr('朋友打开链接即可挑战同一题，不包含你的答案或进度。',
+      'Friends can play the same puzzle, without your answers or progress.')}</p>
+    <input id="shareLink" class="sharelink" readonly aria-label="${tr('题目链接', 'Puzzle URL')}">
+    <p id="shareStatus" aria-live="polite">${location.protocol === 'file:' ?
+      tr('本地文件链接仅在本机有效。部署到网站后即可分享给其他人。',
+        'Local file links only work on this device. Host this page online to share with others.') : ''}</p>
+    <div class="actions">
+      <button data-do="cancel">${tr('关闭', 'Close')}</button>
+      <button class="primary" data-do="copy">${tr('复制链接', 'Copy link')}</button>
+    </div>`;
+  $('shareLink').value = shareURL();
+}
+
+async function copyShare() {
+  const field = $('shareLink'), status = $('shareStatus');
+  if (!field) return;
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(field.value);
+    else {
+      field.select();
+      if (!document.execCommand('copy')) throw Error('copy');
+    }
+    status.textContent = tr('链接已复制。', 'Link copied.');
+  } catch {
+    field.select();
+    status.textContent = tr('请长按或手动复制链接。', 'Select and copy the link manually.');
+  }
+}
+
+let previousFocus = null;
+function closeSheet() {
+  if (!mode) return;
+  mode = '';
+  $('overlay').hidden = true;
+  $('main').inert = false;
+  previousFocus?.focus({ preventScroll: true });
+  previousFocus = null;
+}
+
+function openSheet(next) {
+  if (!mode) previousFocus = document.activeElement;
+  mode = next;
+  $('main').inert = true;
+  $('overlay').hidden = false;
+  const sheet = $('sheet');
+  if (mode === 'analysis') drawAnalysis();
+  if (mode === 'walk') drawWalk();
+  if (mode === 'share') drawShare();
+  if (mode === 'walkconfirm') sheet.innerHTML = `
+    <h2 id="sheetTitle">${tr('查看完整解题过程？', 'View the full walkthrough?')}</h2>
+    <p>${tr('这会展示题目从初始状态开始的完整推理和答案，但不会修改你当前的棋盘。',
+      'This reveals the complete reasoning and answers from the original puzzle without changing your current board.')}</p>
+    <div class="actions">
+      <button data-do="backanalysis">${tr('取消', 'Cancel')}</button>
+      <button class="primary" data-do="confirmwalk">${tr('确认查看', 'View walkthrough')}</button>
+    </div>`;
+  if (mode === 'win') sheet.innerHTML = `
+    <div class="celebrate">✦ 🎉 ✦</div>
+    <h2 id="sheetTitle" class="center">${tr('恭喜过关！', 'Puzzle complete!')}</h2>
+    <p class="center">${tr('用时', 'Time')} ${$('clock').textContent} · ${labels()[level]} · ${analysis.score} ${tr('分', 'pts')}</p>
+    <div class="actions">
+      <button data-do="analysis">${tr('解题分析', 'Analysis')}</button>
+      <button class="primary" data-do="again">${tr('再来一局', 'Play again')}</button>
+    </div>`;
+  if (mode === 'new') sheet.innerHTML = `
+    <h2 id="sheetTitle">${tr('开始新一局？', 'Start a new game?')}</h2>
+    <p>${tr('当前进度将被放弃。', 'Your current progress will be lost.')}</p>
+    <div class="actions">
+      <button data-do="cancel">${tr('取消', 'Cancel')}</button>
+      <button class="primary" data-do="confirm">${tr('确认', 'Confirm')}</button>
+    </div>`;
+  sheet.scrollTop = 0;
+  sheet.focus({ preventScroll: true });
+}
+
+function openAnalysis() {
+  if (!generating && analysis) openSheet('analysis');
+}
+
+// Events
+$('lang').onclick = () => {
+  en = !en;
+  try { localStorage.setItem('sudoku.lang', en ? 'en' : 'zh'); } catch {}
+  render();
+};
+$('theme').onclick = () => {
+  dark = !dark;
+  try { localStorage.setItem('sudoku.theme', dark ? 'dark' : 'light'); } catch {}
+  render();
+};
+$('levels').onclick = e => {
+  const button = e.target.closest('[data-level]');
+  if (button && +button.dataset.level !== level) ask(+button.dataset.level);
+};
+$('assistToggle').onclick = () => {
+  assistMode = !assistMode;
+  renderBoard();
+};
+$('noteToggle').onclick = () => {
+  if (ended || generating) return;
+  noteMode = !noteMode;
+  renderControls();
+};
+$('undo').onclick = undo;
+$('clear').onclick = () => editCell(0, []);
+$('newGame').onclick = () => ask(level);
+$('levelText').onclick = $('analysisBtn').onclick = openAnalysis;
+$('share').onclick = () => { if (!generating) openSheet('share'); };
+$('overlay').onclick = e => {
+  if (e.target === $('overlay')) return closeSheet();
+  const button = e.target.closest('[data-do]');
+  if (!button || button.disabled) return;
+  switch (button.dataset.do) {
+    case 'cancel': closeSheet(); break;
+    case 'analysis':
+    case 'backanalysis': openAnalysis(); break;
+    case 'walk':
+      walkIndex = 0;
+      openSheet(ended || walkAllowed ? 'walk' : 'walkconfirm');
+      break;
+    case 'confirmwalk':
+      walkAllowed = true;
+      walkIndex = 0;
+      openSheet('walk');
+      break;
+    case 'prev': if (walkIndex > 0) { walkIndex--; drawWalk(); } break;
+    case 'nextstep': if (walkIndex < analysis.steps.length) { walkIndex++; drawWalk(); } break;
+    case 'copy': copyShare(); break;
+    case 'again': game(level); break;
+    case 'confirm': game(pending); break;
+  }
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+try {
+  en = localStorage.getItem('sudoku.lang') === 'en';
+  const saved = localStorage.getItem('sudoku.theme');
+  dark = saved === 'dark' || (!saved && matchMedia('(prefers-color-scheme: dark)').matches);
+} catch {}
+window.addEventListener('hashchange', () => { if (!loadHash()) game(level); });
+setInterval(tick, 1000);
+if (!loadHash()) game(0);
+</script>
+</body>
+</html>
