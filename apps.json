@@ -1,18 +1,3 @@
-{
-  "title": {
-    "zh": "软件专辑",
-    "en": "Software Album"
-  },
-  "subtitle": {
-    "zh": "常用应用，一触即达。",
-    "en": "Your favorite apps, one tap away."
-  },
-  "items": [
-    {
-      "type": "folder",
-      "name": {
-        "zh": "数独游戏",
-        "en": "Sudoku"
       },
       "items": [
         {
@@ -43,6 +28,15 @@
       "icon": "📜",
       "color": "#ffedcd",
       "url": "./SAN8R_PK.html"
+    },
+    {
+      "name": {
+        "zh": "我要开花！",
+        "en": "Let Me Bloom!"
+      },
+      "icon": "🌸",
+      "color": "#ffe0ed",
+      "url": "./bloompuzzle100.html"
     }
   ]
 }
