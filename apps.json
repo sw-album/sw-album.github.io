@@ -32,7 +32,16 @@
           "icon": "🧩",
           "color": "#d9f5de",
           "url": "./sudoku-spa-v0.2.html"
-        }
+        },
+        {
+          "name": {
+            "zh": "数独 V3",
+            "en": "Sudoku V3"
+          },
+          "icon": "9️⃣",
+          "color": "#d9f5de",
+          "url": "./sudoku-spa-v0.3.html"
+        }        
       ]
     },
     {
@@ -52,6 +61,15 @@
       "icon": "🌸",
       "color": "#ffe0ed",
       "url": "./bloompuzzle100.html"
-    }
+    },
+    {
+      "name": {
+        "zh": "明扫雷",
+        "en": "Open Minesweeper"
+      },
+      "icon": "🌸",
+      "color": "#ffe0ed",
+      "url": "./open_minesweeper_v3_2.html"
+    }    
   ]
 }
