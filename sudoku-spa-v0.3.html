@@ -585,12 +585,20 @@ function canEdit() {
   return !generating && !ended && selected >= 0 && !puzzle[selected];
 }
 
-// Each tap changes at most one cell. Keep the previous answer and marks for Undo.
+// The entry and any pencil marks it removes form one undoable move.
 function editCell(value, marks) {
   if (!canEdit()) return;
   const i = selected;
   if (values[i] === value && notes[i].join() === marks.join()) return;
-  moves.push({ i, value: values[i], marks: notes[i] });
+  const previousNotes = [[i, notes[i]]];
+  if (value) {
+    for (const j of peers[i]) {
+      if (!notes[j].includes(value)) continue;
+      previousNotes.push([j, notes[j]]);
+      notes[j] = notes[j].filter(n => n !== value);
+    }
+  }
+  moves.push({ i, value: values[i], previousNotes });
   values[i] = value;
   notes[i] = marks;
   if (values.every((v, j) => v === sol[j])) {
@@ -618,7 +626,7 @@ function undo() {
   if (ended || generating || !moves.length) return;
   const move = moves.pop();
   values[move.i] = move.value;
-  notes[move.i] = move.marks;
+  for (const [i, marks] of move.previousNotes) notes[i] = marks;
   renderBoard();
 }
 
