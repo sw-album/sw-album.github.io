@@ -584,6 +584,64 @@ function blossom(color,leaf=true,logo=false){
 }
 const staticFlowers=[null,...[1,2,3].map(k=>blossom(k))];
 const bloomed=[null,...[1,2,3].map(k=>blossom(k,false))];
+// Draw both wing poses behind the same full-size petals used on the ground.
+const wingShapes=[
+ [
+   ' ##',
+   '#ww##',
+   '#whww#',
+   '#cwhww#',
+   ' #cwhww#',
+   '#wwcwhww#',
+   '#hhwhchww#',
+   ' #cwwhcwh#',
+   '  #chwwcc#',
+   '  #whccch#',
+   '   ######'
+ ],
+ [
+   ' ####',
+   '#wwww##',
+   '#hwwwww#',
+   ' #cchwww#',
+   ' #wwchwww#',
+   ' #hhwwchwh#',
+   '  #cwwwchh#',
+   '  #whcchh#',
+   '   #whcc#',
+   '    ####'
+ ],
+ [
+   ' #######',
+   '#wwwwwww##',
+   ' #hwwwwwww#',
+   '  #cccchww#',
+   ' #wwwwwchh#',
+   '  #chwwwh#',
+   '  #wwcch#',
+   '   ##hh#',
+   '     ##'
+ ]
+].map(rows=>surface(12,12,r=>{
+  stamp(rows,{'#':ink,w:'#fffef1',h:'#ddfaff',c:'#84aff5'},0,0,r);
+}));
+function flyingFlower(head,phase){
+  const pose=[0,1,2,1][phase%4],rise=[0,0,0,-1,-1,0,1,1][phase];
+  const wing=wingShapes[pose],y=Math.max(0,[0,1,3][pose]+rise);
+  return surface(48,48,(r,cut,c)=>{
+    c.drawImage(wing,0,y,24,24);
+    c.save();c.translate(48,0);c.scale(-1,1);c.drawImage(wing,0,y,24,24);c.restore();
+    c.drawImage(head,0,6+rise);
+    r(21,45+rise,3,2,'#ffda8c');r(28,44+rise,2,2,'#fff7be');
+    r(26,1+rise,2,5,'#fff1a9');r(25,3+rise,5,1,'#fff1ab');
+  });
+}
+const winged=[null,...[1,2,3].map(color=>{
+  const petalsOnly=surface(26,26,r=>stamp(floral,petals(colorways[color]),2,0,r));
+  // Match the ground flower's pixel grid once, then translate it without resampling.
+  const head=surface(48,48,(r,cut,c)=>c.drawImage(petalsOnly,1,1,47,47));
+  return Array.from({length:8},(_,phase)=>flyingFlower(head,phase));
+})];
 function block(color,dir,done){
   return surface(24,24,(r,cut,c)=>{
     let [edge,shadow,base,light,white]=colorways[color];
@@ -1336,10 +1394,33 @@ function positions(){
     b.style.height=((t.h+(t.b&&Math.abs(t.d)===14?1:0))*100/8)+'%';
   });
 }
+// Only fixed map flowers without terrain underneath float. The map's
+// outer ring is invisible. Flowers attached to a block retain their stem.
+let wingTimer=0;
+const aerial=new Set();
+function refreshFlyingFlowers(map){
+  aerial.clear();
+  level.flowers.forEach((color,p)=>{
+    const [x,y]=coord(p);
+    if(color&&x>=0&&x<12&&y>=0&&y<7&&map[p+W]!==10)aerial.add(p);
+  });
+}
+function wingsPaused(){
+  return document.hidden||dlg.open||trial.active||reduced.matches;
+}
+function scheduleWings(){
+  if(!aerial.size||wingTimer||animation||particles.length||warning||wingsPaused())return;
+  wingTimer=setTimeout(()=>{
+    wingTimer=0;
+    if(!wingsPaused())queueDraw();
+  },125);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleWings()});
+reduced.addEventListener?.('change',()=>{if(aerial.size)queueDraw()});
 function go(n,reset=false){
   stopAnimation();
   if(dlg.open)dlg.close();
-  levelNo=n;level=makeLevel(STAGES[n-1]);ground=terrain(level);
+  levelNo=n;level=makeLevel(STAGES[n-1]);ground=terrain(level);refreshFlyingFlowers(STAGES[n-1]);
   selected=hover=-1;drag=null;
   const saved=reset?null:prefs.runs[n];
   run=Array.isArray(saved?.run)?saved.run.slice():[];
@@ -1403,6 +1484,7 @@ function advance(i,d,redoing=false){
   queueDraw();return true;
 }
 function stopAnimation(){
+  clearTimeout(wingTimer);wingTimer=0;
   cancelAnimationFrame(raf);raf=0;
   clearTimeout(winTimer);clearTimeout(flashTimer);
   animation=null;particles=[];warning=null;drag=null;
@@ -1487,6 +1569,11 @@ function render(frame=null,progress=0,active=-1,now=performance.now(),viewer=nul
    if(!color)return;
    const [x,y]=coord(p);
    const px=x*48,py=y*48;
+   if(aerial.has(p)){
+     const phase=viewer||reduced.matches?0:(Math.floor(now/125)+p*3)%8;
+     draw(winged[color][phase],px,py,48,48);
+     return;
+   }
    draw(staticFlowers[color],px+1,py+1,47,47);
    c.fillStyle='#fff5a5';c.fillRect(px+41,py+3,2,8);c.fillRect(px+38,py+6,8,2);
  });
@@ -1541,6 +1628,7 @@ function render(frame=null,progress=0,active=-1,now=performance.now(),viewer=nul
    const x=Math.round(p.x+p.vx*a),y=Math.round(p.y+p.vy*a+16*a*a);
    c.fillRect(x-2,y-2,4,4);c.globalAlpha=1;return true;
  });
+ scheduleWings();
 }
 function locate(evt){
  const box=board.getBoundingClientRect();
@@ -1625,8 +1713,9 @@ function show(mode,book=levelNo>50?1:0){
     const learn=extraButton(bi('试一试 · 让红砖开花','Try it · Make a block bloom'),'notesLink learnLink',()=>startPractice(true));
     pane.append(learn);
     pane.insertAdjacentHTML('beforeend','<p class="helpgoal">'+bi('让所有彩砖开花，就能过关！','Make every colored block bloom to win!')+'</p>');
-    const art=[stone({c:2,d:-14}),stone({c:0,w:1,h:1}),blossom(1),blossom(3)];
-    tr('tips').forEach((txt,k)=>{
+    const art=[stone({c:2,d:-14}),stone({c:0,w:1,h:1}),blossom(1),blossom(3),winged[2][0]];
+    const flightTip=bi('<b>飞翔花花</b>　带翅膀的花会停在空中。把同色彩砖移到它旁边，也能开花。','<b>Flying flowers.</b> Winged flowers hover in place. Move a matching block next to one to make it bloom.');
+    [...tr('tips'),flightTip].forEach((txt,k)=>{
       const row=document.createElement('div');row.className='how';
       const a=art[k],clone=surface(a.width,a.height,(r,cut,c)=>c.drawImage(a,0,0));
       row.append(clone);row.insertAdjacentHTML('beforeend','<p>'+txt+'</p>');pane.append(row)
@@ -1704,7 +1793,7 @@ function show(mode,book=levelNo>50?1:0){
   if(mode==='win')$('next').focus();
   if(mode==='select')(pane.querySelector('.here')||pane.querySelector('[aria-pressed=true]'))?.focus({preventScroll:true});
 }
-dlg.addEventListener('close',()=>{if(!dlg.open)stopDemo()});
+dlg.addEventListener('close',()=>{if(!dlg.open){stopDemo();scheduleWings()}});
 $('clueBtn').onclick=()=>levelNo<=5?startPractice(true):levelNo>50?show('clue'):show('select',1);
 $('close').onclick=()=>dlg.close();
 dlg.onclick=e=>{if(e.target===dlg)dlg.close()};
