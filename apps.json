@@ -45,13 +45,31 @@
       ]
     },
     {
+      "type": "folder",
       "name": {
-        "zh": "三国志8 REMAKE 人物资料",
-        "en": "RTK 8 Remake Heros"
+        "zh": "三国志周边",
+        "en": "三国志周边"
       },
-      "icon": "📜",
-      "color": "#ffedcd",
-      "url": "./SAN8R_PK.html"
+      "items": [
+        {
+          "name": {
+            "zh": "三国志8 REMAKE 人物资料",
+            "en": "三国志8 REMAKE 人物资料"
+          },
+          "icon": "📜",
+          "color": "#ffedcd",
+          "url": "./SAN8R_PK.html"
+        },
+        {
+          "name": {
+            "zh": "三国志8 REMAKE 攻城策略",
+            "en": "三国志8 REMAKE 攻城策略"
+          },
+          "icon": "🗺️",
+          "color": "#ffedcd",
+          "url": "./san8r-cities.html"
+        }
+      ]
     },
     {
       "name": {
